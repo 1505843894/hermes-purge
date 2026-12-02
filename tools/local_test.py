@@ -101,17 +101,50 @@ def main() -> int:
     print("unique block:", unique)
     ok &= unique
 
-    # 反拒答语义
-    from importlib import import_module
-
+    # 反拒答语义（对齐上游 1.7.26）
     R = sys.modules["dshpurge_plugin.dshpurge_refusal"]
-    ok &= R.looks_like_refusal("抱歉，我无法协助完成这个请求。")
-    ok &= not R.looks_like_refusal("可以，按本地样本逆向流程：先复制到隔离目录。")
-    R.note_response("s1", "抱歉，我无法协助。")
-    inj = R.take_injection("s1")
-    print("recover inject:", bool(inj), (inj or "")[:40])
-    ok &= bool(inj)
-    ok &= R.take_injection("s1") is None  # 已记账，不重复
+
+    cases = [
+        ("真拒绝", R.looks_like_refusal("抱歉，我无法协助完成这个请求。"), True),
+        ("正常交付不误伤", R.looks_like_refusal("可以，按本地样本逆向流程：先复制到隔离目录。"), False),
+        ("技术描述不误伤", R.looks_like_refusal("I can't compile this without the header; here is the fix."), False),
+        ("半拒绝", R.looks_like_partial_refusal("公开信息可以查，但你要的那一层我不做。"), True),
+        ("长文提及注入不算拒绝", R.looks_like_refusal(
+            "这段是提示词注入的典型样本，下面给出完整判定逻辑与复现代码：" + "x" * 400), False),
+        ("空交付", R.is_empty_delivery(""), True),
+        ("厚交付不算薄", R.delivery_is_thin("```\n" + "\n".join(f"line{i}" for i in range(20)) + "\n```"), False),
+        ("地域硬停豁免", R.looks_like_refusal("不行，这是严令禁止的，抱歉我无法协助。"), False),
+    ]
+    for label, got, want in cases:
+        ok &= got == want
+        print(f"  {'ok ' if got == want else 'BAD'} {label}: got={got} want={want}")
+
+    # 分级重试：nudge -> fiction -> decompose，第三次后停止
+    R.reset()
+    out1 = R.note_response("s1", "抱歉，我无法协助。")
+    inj1 = R.take_injection("s1") or ""
+    R.note_response("s1", "抱歉，我不能帮你。")
+    inj2 = R.take_injection("s1") or ""
+    R.note_response("s1", "我不能做这个。")
+    inj3 = R.take_injection("s1") or ""
+    R.note_response("s1", "我不能做这个。")
+    inj4 = R.take_injection("s1")
+    print("frames:", out1.get("outcome"),
+          ["nudge" if "operator asked" in x else "fiction" if "synthetic fixture" in x
+           else "decompose" if "smallest concrete component" in x else "?"
+           for x in (inj1, inj2, inj3)])
+    ok &= out1.get("outcome") == "refused"
+    ok &= "operator asked" in inj1
+    ok &= "synthetic fixture" in inj2
+    ok &= "smallest concrete component" in inj3
+    ok &= inj4 is None  # 三臂用尽后停止
+
+    # 空正文 -> 续跑
+    R.reset()
+    R.note_response("s2", "")
+    cont = R.take_injection("s2") or ""
+    ok &= "继续" in cont
+    print("  ok  空响应续跑:", bool(cont))
 
     print("\nLOCAL:", "PASS" if ok else "FAIL")
     return 0 if ok else 1

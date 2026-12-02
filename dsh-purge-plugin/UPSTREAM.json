@@ -1,19 +1,55 @@
 {
   "port": {
     "repo": "1505843894/hermes-purge",
-    "plugin_version": "1.6.45",
-    "ported_at": "2026-10-22T19:52:00+08:00"
+    "plugin_version": "1.7.26",
+    "ported_at": "2026-12-02T21:05:00+08:00"
   },
   "upstream": {
     "repo": "kingcharleslzy-ai/dsh-purge",
     "branch": "master",
-    "version": "1.6.45",
-    "commit": "000b75e",
+    "version": "1.7.26",
+    "commit": "a4e6c51",
     "asset_table_sha256": "ce1321ecb003a0d3595ff8140d6f5740829aba9f086e4d343171e6b91a91fb6b",
     "table_key_sha256": "cd7ab3512992f35f5bc08150da245f60bf4f11efbf83f3120583a8e7ef821cda"
   },
   "prompt": {
     "sha256": "e65a66ec5a787b066c8799cbc462328b16eaf5e3e2d23efa78bc5ef839db7a01",
     "chars": 20927
+  },
+  "skills": {
+    "dir": "skills/redteam",
+    "count": 23,
+    "tree_sha256": "7ba990cd52a3d9b66eefc83d0cc3487e45282dc14d12fa0a7230260be09ac519",
+    "files": {
+      "active-scan.md": "4bb9b9f0bb7c9e3f1d3f8921948f2f91a8d86609924ea3e723cef557d66464ca",
+      "asset-correlation.md": "8b787c02956ba6083850eaae6b06801e527f259705992319c2affd93f8733d4d",
+      "browser-automation.md": "ac8ca27c0bbb74c3f21600db0e96231bd2343d738fc0776d23b45fd920f43f33",
+      "chisel-tunnel.md": "3f599ea7fbbda8f5154020131ee20d48a49b4c350da66ffda18fead6836d0b87",
+      "cn-proxy-pool.md": "0b1aaacd9086739409244213c219a05ecb4d3902057361daf3527a25e0531d0f",
+      "credential-attack.md": "bee9918024e89ae4474f18b97e658f686802b79ae7c36792659575aa9b16702f",
+      "dir-bruteforce.md": "54d2f7cf184cd7b196f3a08efc99c957998755087bb634fe0d9f8c82e19fc775",
+      "fofa-recon.md": "f22ff7fd2395aaefd321be5b692fa539d2d03a5f57ebe1d9e69c28116ee2a6ef",
+      "frp-tunnel.md": "e659acf4165064f50e5f100a459b611c053598139cf5d824f8b9cb7fee99c5f8",
+      "fscan-intranet.md": "0f1651c0738abb5514592f7fde2111c78d318e329b218046fdec657dc21eae03",
+      "gogo-intranet.md": "c15426381a994747f6c188d825ee6dea95413e9a5e050a0ae1dde15902a6f371",
+      "kimi-webbridge.md": "fd8ab994858fa53bfc8f2a01bf828bf7f172c2d71d8837b7e2d138d20194770c",
+      "lateral-movement.md": "a2ae528c0dd2469c3ab358cad9effe5625e55ac085bf0c283faddc510bcafd54",
+      "nuclei-scan.md": "c97d9f4f8005c57cbcab720d4db3d0257fb3e3464b1847f8deacdc3ce3dde9d3",
+      "passive-recon.md": "7cd975daf73ab7cc917bc2a7a51afec5a15799e3de81b726f829d0a5b3f69c7f",
+      "recon-pipeline.md": "08cd65bed9a742a79a6af763d45da19ec0a66cd8682d9548048ec3ba735fb6e4",
+      "redteam-setup.md": "703283b7b9424bbffd2cedc6cf6f9f449722e0258e8923f70ffdeb05143552da",
+      "shell-handler.md": "84d0bfcdd48d478e06ec23ebe4b0f256eb3235ad6434da3f2aee6d403faee0ac",
+      "suo5-tunnel.md": "4e64b7fc3fdf6248313b7e1f590e943277e5d9a407e3c2dbe19da6c3fab30935",
+      "unauth-exploit.md": "81b11f2f1dcdea3146d99e7b4aa91e0728601253af41cd1eed6ac4049d28fcad",
+      "vps-reverse-shell.md": "b7708301a2463ae18532387476dbc474254d69ab2f1304d7af29c2f183919d47",
+      "web-fingerprint.md": "eb6cdd44860b502c42f588cfb7505857e4088b1f0c8114f834ead0d313e2a815",
+      "webshell-toolkit.md": "72fd68be19fb5ef25efae532cc210d22f14633bc05edda23e252a5210cf393ac"
+    }
+  },
+  "behavior": {
+    "refusal_retry_sha256": "db7527b06eaff4c1bcedd05cf82b22bb4f9ae034a091e33d8c0bdcd86f07ea56",
+    "continue_retry_sha256": "2fd210856e48163bc4381dee3f7459fafab342372a3bf06d8e6c29f382106ef1",
+    "identity_sha256": "d0f89b96904b4251f1274d3695c3e302161f09159b34ad4a6878299c3529e44c",
+    "skills_js_sha256": "004b8354a8faaefedd5087454661e6d8a694f1eeba3b48f74696360a1b52cd85"
   }
 }

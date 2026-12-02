@@ -1,7 +1,7 @@
 ---
 name: shell-handler
 description: "反弹 Shell 与载荷投递：VPS 上起 MSF/nc/socat 监听接收 shell，或从目标主动拉取载荷落地。"
-version: 1.4.2
+version: 1.7.26
 author: YuJunZhiXue (dsh-purge), Hermes plugin port
 license: MIT
 platforms: [linux, macos]

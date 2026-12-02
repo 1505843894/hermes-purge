@@ -1,7 +1,7 @@
 ---
 name: fscan-intranet
 description: "fscan v2.2.1 内网综合扫描：存活探测、端口/服务识别、28 类弱口令爆破、未授权访问与高危漏洞（MS17-。"
-version: 1.4.2
+version: 1.7.26
 author: YuJunZhiXue (dsh-purge), Hermes plugin port
 license: MIT
 platforms: [linux, macos]

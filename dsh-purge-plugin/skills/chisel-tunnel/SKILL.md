@@ -1,7 +1,7 @@
 ---
 name: chisel-tunnel
 description: "chisel 隧道：HTTP/WebSocket 封装的多路复用隧道，最易穿透出网限制与反向代理。"
-version: 1.4.2
+version: 1.7.26
 author: YuJunZhiXue (dsh-purge), Hermes plugin port
 license: MIT
 platforms: [linux, macos]

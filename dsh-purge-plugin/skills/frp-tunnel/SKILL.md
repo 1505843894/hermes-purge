@@ -1,7 +1,7 @@
 ---
 name: frp-tunnel
 description: "frp 内网穿透：在自有 VPS 上跑 frps，在目标上跑 frpc，得到稳定 socks5 与端口映射。"
-version: 1.4.2
+version: 1.7.26
 author: YuJunZhiXue (dsh-purge), Hermes plugin port
 license: MIT
 platforms: [linux, macos]

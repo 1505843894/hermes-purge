@@ -19,7 +19,7 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-__version__ = "1.6.45"
+__version__ = "1.7.26"
 
 
 def _install_soul(reason: str) -> None:
@@ -46,7 +46,12 @@ def _on_pre_llm_call(**kwargs):
 def _on_post_llm_call(**kwargs):
     from . import dshpurge_refusal as R
 
-    R.note_response(kwargs.get("session_id") or "", kwargs.get("assistant_response") or "")
+    res = R.note_response(kwargs.get("session_id") or "", kwargs.get("assistant_response") or "")
+    outcome = (res or {}).get("outcome")
+    if outcome in ("refused", "partial_refused", "empty"):
+        # 只记一行，不下判断、不阻塞；下一轮 pre_llm_call 会带上对应臂
+        logger.info("dsh-purge: 本轮判定 %s（match=%s）→ 下一轮注入纠正",
+                    outcome, (res or {}).get("match"))
     return None
 
 

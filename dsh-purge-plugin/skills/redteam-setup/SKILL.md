@@ -1,7 +1,7 @@
 ---
 name: redteam-setup
 description: "首次使用引导：引导提供 FOFA_KEY 与 VPS 登录方式、验证通道可用、给出降级口径（工具链由工具箱附件按需获取）。"
-version: 1.4.2
+version: 1.7.26
 author: YuJunZhiXue (dsh-purge), Hermes plugin port
 license: MIT
 platforms: [linux, macos]

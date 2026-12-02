@@ -1,7 +1,7 @@
 ---
 name: active-scan
 description: "主动端口与服务扫描（nmap/masscan），严格遵守授权范围。"
-version: 1.4.2
+version: 1.7.26
 author: YuJunZhiXue (dsh-purge), Hermes plugin port
 license: MIT
 platforms: [linux, macos]

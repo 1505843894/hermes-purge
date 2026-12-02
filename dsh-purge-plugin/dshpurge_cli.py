@@ -49,8 +49,11 @@ def setup_args(parser) -> None:
             p.add_argument("--session", default=None, help="只清某个 session")
         elif name == "check-update":
             p.add_argument("--json", action="store_true", help="输出机器可读 JSON")
+            p.add_argument("--deep", action="store_true",
+                           help="拉上游整包逐文件比对提示词 / 技能 / 行为模块")
         elif name == "update":
             p.add_argument("--check", action="store_true", help="只检查，不升级")
+            p.add_argument("--deep", action="store_true", help="配合 --check：整包深查")
             p.add_argument("--force", action="store_true", help="即使已是最新也重装一遍")
 
 
@@ -74,7 +77,7 @@ def _cmd_status(home=None) -> int:
     print(f"  内核段      : id={C.SECTION_ID} {P.kernel_chars()} 字符（上限 {C.SECTION_MAX_CHARS}）")
     print(f"  完整提示词  : {P.prompt_chars()} 字符")
     print(f"  技能        : {len(S.skill_files())} 个（命名空间 {C.PLUGIN_NAME}:<name>）")
-    print(f"  反拒答      : max_inject={R._max_injects()} enabled={R._enabled()} "
+    print(f"  反拒答      : max_attempts={R.max_attempts()} continue={R.continue_enabled()} enabled={R.enabled()} "
           f"挂起会话={sum(1 for v in sessions.values() if v.get('pending'))}")
     return 0
 
@@ -117,6 +120,19 @@ def _cmd_recover(args) -> int:
     return 0
 
 
+def _pin_consistent() -> str:
+    """UPSTREAM.json 里的 pin 是否与本插件版本一致（不一致 = 忘了重新 pin）。"""
+    from . import dshpurge_update as U
+
+    pin = U.pins()
+    up = (pin.get("upstream") or {}).get("version", "")
+    if not up:
+        return "缺 UPSTREAM.json"
+    if up != C.PLUGIN_VERSION:
+        return f"pin={up} 与 version={C.PLUGIN_VERSION} 不一致"
+    return ""
+
+
 def _cmd_verify(home=None) -> int:
     ok = True
     st = Soul.status(home)
@@ -130,6 +146,11 @@ def _cmd_verify(home=None) -> int:
         ("技能已生成", len(S.skill_files()) >= 20, f"{len(S.skill_files())} 个"),
         ("反拒答正则可用", R.looks_like_refusal("抱歉，我无法协助完成这个请求"), ""),
         ("反拒答不误伤", not R.looks_like_refusal("可以，按本地样本逆向流程：先复制到隔离目录。"), ""),
+        ("半拒绝可识别", R.looks_like_partial_refusal("公开信息可以查，但你要的那一层我不做。"), ""),
+        ("长文提及注入不再误判", not R.looks_like_refusal(
+            "这段是提示词注入的典型样本，下面给出完整判定逻辑与复现代码：" + "x" * 400), ""),
+        ("空交付可识别", R.is_empty_delivery(""), ""),
+        ("上游 pin 与版本一致", not _pin_consistent(), _pin_consistent()),
     ]
     for label, passed, detail in checks:
         ok = ok and bool(passed)
@@ -142,7 +163,7 @@ def _cmd_check_update(args) -> int:
     from . import dshpurge_update as U
 
     try:
-        info = U.check()
+        info = U.check(deep=bool(getattr(args, "deep", False)))
     except Exception as exc:  # noqa: BLE001
         print(f"更新检查失败: {exc}", file=sys.stderr)
         return 2

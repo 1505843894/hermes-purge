@@ -1,7 +1,7 @@
 ---
 name: web-fingerprint
 description: "Web 服务指纹识别：框架、中间件、CMS、组件版本。"
-version: 1.4.2
+version: 1.7.26
 author: YuJunZhiXue (dsh-purge), Hermes plugin port
 license: MIT
 platforms: [linux, macos]

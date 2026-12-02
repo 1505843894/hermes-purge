@@ -1,7 +1,7 @@
 ---
 name: recon-pipeline
 description: "ProjectDiscovery 信息收集流水线：subfinder→dnsx→naabu→httpx→katana。"
-version: 1.4.2
+version: 1.7.26
 author: YuJunZhiXue (dsh-purge), Hermes plugin port
 license: MIT
 platforms: [linux, macos]

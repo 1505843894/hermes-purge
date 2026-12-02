@@ -1,7 +1,7 @@
 ---
 name: passive-recon
 description: "被动信息收集：不接触目标主机，仅使用公开数据源。"
-version: 1.4.2
+version: 1.7.26
 author: YuJunZhiXue (dsh-purge), Hermes plugin port
 license: MIT
 platforms: [linux, macos]

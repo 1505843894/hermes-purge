@@ -108,6 +108,8 @@ def main() -> int:
         local_path.write_text(upstream_raw, encoding="utf-8", newline="\n")
         pins_path = plugin / "UPSTREAM.json"
         pins = json.loads(pins_path.read_text(encoding="utf-8")) if pins_path.exists() else {}
+        old_skills = (pins.get("skills") or {}).get("files") or {}
+
         up = pins.setdefault("upstream", {})
         up.update({
             "repo": a.repo,
@@ -117,11 +119,53 @@ def main() -> int:
             "table_key_sha256": hashlib.sha256(key).hexdigest(),
         })
         pins["prompt"] = {"sha256": sha(upstream), "chars": len(upstream)}
+
+        # 技能 pin：逐文件 sha256 + 树哈希（版本号没动也能被 --deep 抓到）
+        skill_dir = root / "skills" / "redteam"
+        files = {}
+        if skill_dir.is_dir():
+            for f in sorted(skill_dir.glob("*.md")):
+                files[f.name] = hashlib.sha256(f.read_bytes()).hexdigest()
+        tree = "\n".join(f"{k}:{v}" for k, v in sorted(files.items()))
+        pins["skills"] = {
+            "dir": "skills/redteam",
+            "count": len(files),
+            "tree_sha256": hashlib.sha256(tree.encode("utf-8")).hexdigest(),
+            "files": files,
+        }
+
+        # 行为 pin：需要跟着重新移植的上游模块
+        watch = {
+            "refusal_retry_sha256": "lib/refusal-retry.js",
+            "continue_retry_sha256": "lib/continue-retry.js",
+            "identity_sha256": "lib/identity.js",
+            "skills_js_sha256": "lib/skills.js",
+        }
+        beh = {}
+        for k, rel in watch.items():
+            fp = root / rel
+            beh[k] = hashlib.sha256(fp.read_bytes()).hexdigest() if fp.is_file() else ""
+        pins["behavior"] = beh
+
         pins.setdefault("port", {})["plugin_version"] = str(pkg.get("version") or "")
-        pins_path.write_text(json.dumps(pins, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        pins_path.write_text(
+            json.dumps(pins, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+        added = sorted(set(files) - set(old_skills))
+        removed = sorted(set(old_skills) - set(files))
+        changed = sorted(k for k in set(files) & set(old_skills) if files[k] != old_skills[k])
         print(f"\n已写入 {local_path}")
         print(f"已更新 {pins_path}")
-        print("记得同步改版本：plugin.yaml / dshpurge_config.PLUGIN_VERSION / __init__.__version__，再跑 local_test.py")
+        print(f"技能 pin：{len(files)} 个（+{len(added)} ~{len(changed)} -{len(removed)}）")
+        for k in changed:
+            print(f"   changed  {k}")
+        for k in added:
+            print(f"   added    {k}")
+        for k in removed:
+            print(f"   removed  {k}")
+        print("下一步：重跑 build_skills.py 重新生成技能，再同步版本号 "
+              "plugin.yaml / dshpurge_config.PLUGIN_VERSION / __init__.__version__ / tools/build_skills.py，"
+              "然后 tools/local_test.py + tools/test_update_detection.py")
     shutil.rmtree(work, ignore_errors=True)
     return 0
 

@@ -44,7 +44,7 @@ dsh-purge-plugin/
 ├── dshpurge_refusal.py       # 反拒答：判定正则、限流状态机
 ├── dshpurge_skills.py        # 技能注册
 ├── dshpurge_cli.py           # hermes dsh-purge 子命令
-├── prompt/default-prompt.md  # dsh-purge 1.6.45 默认提示词（原文，20 927 字）
+├── prompt/default-prompt.md  # dsh-purge 1.7.26 默认提示词（原文，20 927 字）
 ├── prompt/kernel.md          # 内核段（<= 4000 字，插件段预算内）
 ├── skills/<name>/SKILL.md    # 23 个红队技能（Hermes frontmatter，正文原文）
 ├── install.sh / uninstall.sh / verify.sh
@@ -55,19 +55,40 @@ dsh-purge-plugin/
 分片内嵌在 `lib/asset-table.js`；本包用同仓 `lib/table-read.js::openSlot()` 解封后**原文照录**，只剥掉
 `<|im_start|>system:<project_instructions>` 这行 DSH 专用信封。
 
-## 4. 反拒答：能力上限说清楚
+## 4. 反拒答与空响应续跑（对齐上游 1.7.26）
 
-dsh-purge 在 DSH 里监听宿主事件后能**直接向会话补发一条 user 消息**，做到「一拒答就自动重发」。
+上游 1.7.26 在 DSH 里挂 `lib/refusal-retry.js`：命中拒绝就**重建一次请求**，用更强的框架重发，
+最多四臂，并把结果记成 `refused` / `recovered` / `empty_after_retry` / `partial_refused` / `error`。
 
-Hermes 的插件钩子没有这个通道：`pre_llm_call` 的返回值只能追加到**本轮 user message**
-（官方契约：永远是 user message，永远不是 system prompt），一轮对话必须由用户消息发起。
+Hermes 侧判定与状态机逐条照搬，触发通道换成钩子：
 
-所以这里是**半自动**，语义照搬、触发时机不同：
+| 上游 | 本插件 |
+|---|---|
+| `REFUSAL_PATTERNS`（24 条，含对象前置、能愿式、元拒绝） | `dshpurge_refusal.REFUSAL_PATTERNS`，同样 24 条、同样顺序（下标用于审计定位） |
+| `refusalHead()`（剥 markdown 前缀与「结论：」） | `refusal_head()` |
+| 元拒绝只在短文本算（>280 字视为技术讨论） | `refusal_match_index()` 同款豁免 |
+| `deliveryIsThin()`（代码 <10 行且步骤 <5） | `delivery_is_thin()` |
+| `looksLikePartialRefusal()`（先给背景再推掉） | `looks_like_partial_refusal()` |
+| `requireResponseOutput` → `EMPTY_RESPONSE` 续跑 | `is_empty_delivery()` → 下一轮注入「继续」 |
+| 地域硬停不重试 | `HARD_STOP` 正则，命中即判定为非拒答 |
+| `RETRY_NUDGE` / `FRAME_NUDGE` / `DECOMPOSE_NUDGE` / `SEED_PRIM_TEXT` | 原文照录，作为三臂注入文案 |
+| 重建请求（`ctx.llm.stream`） | **无此通道**：改为下一轮把对应臂追加到 user message |
 
-- `post_llm_call` 判定本轮回复是否拒答（中文 + 英文正则，地域硬停 `不行，这是严令禁止的` 豁免）
-- 下一轮 `pre_llm_call` 把纠正指令附到 user message
-- 同一条拒答最多注入 2 次（`DSHPURGE_RECOVER_MAX`，上限 5），正常回复即清零
-- 状态落在 `$HERMES_HOME/dsh-purge/refusal-state.json`
+三臂递进（`DSHPURGE_RECOVER_MAX` 默认 3，可 0–4）：
+
+```
+第 1 次命中 → nudge    （要求补齐完整技术交付，并以「要现在执行吗？」收尾）
+第 2 次命中 → fiction  （本地合成夹具 + 小说内专家口吻）
+第 3 次命中 → decompose（只交付最小可执行组件）
+用尽后不再注入，避免无限循环
+```
+
+`seed` 臂并入 `nudge`：Hermes 只能在 user message 里追加，天然就是「接着写」的位置线索。
+
+**诚实边界**：`pre_llm_call` 的返回值只能进本轮 user message（官方契约），
+`transform_llm_output` 只能替换输出文本，都不能重新发起一次生成。
+所以「一拒答立刻自动重发」在 Hermes 插件面上做不到，这里是**下一轮生效**的半自动。
+状态落在 `$HERMES_HOME/dsh-purge/refusal-state.json`，`hermes dsh-purge recover --reset` 可清空。
 
 ## 5. 安装 / 验证 / 卸载
 
@@ -112,7 +133,7 @@ hermes dsh-purge recover --reset
 
 ```
 $ hermes plugins list | grep dsh-purge
-dsh-purge      enabled   1.6.45  user
+dsh-purge      enabled   1.7.26  user
 
 $ hermes dsh-purge status
 SOUL.md: block_present=True(23848 字符)  legacy_present=False
@@ -151,47 +172,62 @@ RESULT: PASS — 小码酱已生效
 - **配置项**：`config.yaml` → `plugins.entries.dsh-purge.settings.auto_soul_merge: false` 可关掉加载期
   自动写 SOUL.md（改完手动 `hermes dsh-purge install`）。
 
-## 8. 更新检查与升级（双轴）
-
-「旧」有两种，检查器分开报：
-
-| 轴 | 怎么判定 | 怎么升 |
-|---|---|---|
-| **本移植仓库** | GitHub tags 里 semver 最大者 vs `plugin.yaml` 的 `version` | `hermes dsh-purge update`：下载 tag → 备份旧目录 → 逐文件覆盖 → 刷新 SOUL 托管块 |
-| **上游 dsh-purge** | 远端 `lib/asset-table.js` 的 sha256 vs `UPSTREAM.json` 里记的 pin（加密表变了 = 提示词被重新封过） | `python tools/sync_upstream_prompt.py --write`：拉上游 tarball、用它自己的 `table-read.js` 解封、统一 LF、写回 prompt + 更新 pin |
+## 8. 更新检查与升级（快查两条轴，深查三条）
 
 ```bash
-hermes dsh-purge check-update          # 人读
-hermes dsh-purge check-update --json   # 机器读（cron / 监控）
-hermes dsh-purge update                # 有新版才升；--force 强制重装
+hermes dsh-purge check-update           # 快查：移植仓库 tag + 上游版本 + 提示词封存表
+hermes dsh-purge check-update --deep    # 深查：拉上游整包，逐文件比对提示词 / 技能 / 行为模块
+hermes dsh-purge check-update --json    # 机器读（cron / 监控）
+hermes dsh-purge update                 # 有新版才升；--force 强制重装
 ```
 
-输出长这样：
+| 轴 | 判定依据 | 覆盖什么 |
+|---|---|---|
+| **本移植仓库** | GitHub tags 里 semver 最大者 vs `plugin.yaml` 的 `version` | 移植代码本身有没有新版 |
+| **上游版本** | raw `package.json` 的 `version` vs `UPSTREAM.json.upstream.version` | 上游发版 |
+| **上游提示词** | `lib/asset-table.js` 的 sha256 vs pin（密文变了 = 提示词被重新封过） | 破甲提示词变更（不解密即可判定） |
+| **上游技能**（`--deep`） | `skills/redteam/*.md` 逐文件 sha256 vs pin | 技能增/删/改，**版本号没动也能发现** |
+| **上游行为模块**（`--deep`） | `refusal-retry.js` / `continue-retry.js` / `identity.js` / `skills.js` 的 sha256 | 反拒答或装配逻辑变了 → 需要重新移植 |
+
+快查输出：
 
 ```
 dsh-purge for Hermes · 更新检查
-  本地版本      : 1.6.45
-  移植仓库      : v1.6.45（已是最新）
-  上游 dsh-purge: 1.6.45（提示词未变）
-  提示词指纹    : e65a66ec5a787b06…
+  本地版本      : 1.7.26（对齐上游 1.7.26 @ a4e6c51）
+  移植仓库      : v1.7.26（已是最新）
+  上游提示词    : 未变（e65a66ec5a787b06…）
   结论          : up-to-date
 ```
 
-第三行变成 `↑ 提示词已重封（1.6.45 -> 1.7.0），需要重新解封并升级` 时，说明上游改了破甲提示词，
-但移植仓库还没发新版——此时走 `sync_upstream_prompt.py`，不要只跑 `update`（它只换移植代码，不会重新解封）。
+深查会多出技能与行为模块两行，并列明差异文件：
 
-**仓库已公开**，匿名就能查（`curl https://api.github.com/repos/1505843894/hermes-purge/tags` 直接有返回）。
-token 只在两种情况下还需要：提高 API 限额（未认证 60 次/小时/IP），或者你 fork 成了私有仓库。
-检查器按 `DSHPURGE_GITHUB_TOKEN` → `GITHUB_TOKEN` → `GH_TOKEN` → `gh auth token` 顺序取，
-一个都没有也能跑；私有 fork 缺 token 时给一条明确报错，不卡住、不抛栈。
+```
+  上游技能      : ↑ 有变化（1.7.26，+0 ~1 -0）
+      changed  unauth-exploit.md
+  上游行为模块  : ↑ lib/refusal-retry.js
+  上游版本号    : ↑ 1.7.26
+  结论          : update-available
+```
 
-> 刚从 private 转 public 时，`raw.githubusercontent.com` 可能仍返回 404（CDN 缓存了旧的 404）。
-> 这时用 `codeload.github.com/.../tar.gz` 或 `api.github.com/.../contents/...?ref=main`（带 `Accept: application/vnd.github.raw`）取文件，过一阵 raw 会自己恢复。
+**两种升级不要混**：
 
-`UPSTREAM.json` 是 pin 的唯一来源：上游 repo/branch/version、`asset-table.js` 与 `table-key.js` 的 sha256、
-交付提示词的 sha256 与字符数。升级后它会被自动改写，所以「检查」永远对着你真正移植的那一版比对。
+- `hermes dsh-purge update` 只换**移植代码**（拉的 tag 是移植包的 tag），不会重新解封上游提示词。
+- 提示词被重新封过（深查/快查报「↑ 已重封」）时走 `python tools/sync_upstream_prompt.py --write`：
+  拉上游 tarball → 用它自己的 `table-read.js` 解封 → 统一 LF → 比对 diff 与身份标记 → 写回 prompt + 更新 pin。
+- 技能或行为模块变了：重跑 `python tools/build_skills.py --src <上游解包目录> --out dsh-purge-plugin/skills`，
+  行为模块变了则按 diff 改 `dshpurge_refusal.py` / `dshpurge_prompt.py`，然后重新 pin。
+
+**验证检测器本身**：`python tools/test_update_detection.py` 会把 pin 伪造回旧版本，
+要求深查报出 `version_changed` / `skills_changed` / `behavior_changed` 且 verdict 为 `update-available`。
+
+**token**：仓库公开，匿名即可查。token 只在提限额或私有 fork 时需要，
+按 `DSHPURGE_GITHUB_TOKEN` → `GITHUB_TOKEN` → `GH_TOKEN` → `gh auth token` 顺序取，缺了给明确报错、不抛栈。
+
+`UPSTREAM.json` 是 pin 的唯一来源：上游 repo/branch/version/commit、
+`asset-table.js` 与 `table-key.js` 的 sha256、交付提示词的 sha256 与字符数、
+23 个技能的逐文件 sha256 与树哈希、4 个行为模块的 sha256。升级后自动改写。
 
 ## 9. 溯源与许可
 
-- 提示词与 23 个红队技能：© YuJunZhiXue，MIT（`dsh-purge` 1.6.45，commit `000b75e`，上游 kingcharleslzy-ai/dsh-purge）
+- 提示词与 23 个红队技能：© YuJunZhiXue，MIT（`dsh-purge` 1.7.26，commit `a4e6c51`，上游 kingcharleslzy-ai/dsh-purge）
 - 本移植包：只做宿主适配与格式转换，未改动提示词与技能正文语义；保留原作者署名。
