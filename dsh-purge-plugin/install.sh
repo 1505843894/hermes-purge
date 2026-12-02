@@ -30,8 +30,15 @@ say "Hermes 版本: $(hermes --version 2>/dev/null | head -1 || echo 未知)"
 say "安装到     : $DEST"
 
 mkdir -p "$HERMES_HOME/plugins"
+# 备份绝不能留在 plugins/ 里：宿主按目录名"后加载者胜"，同名的 <插件>.bak.* 会把新版本顶掉。
+BACKUP_ROOT="$HERMES_HOME/dsh-purge/backups"
+mkdir -p "$BACKUP_ROOT"
+for stale in "$HERMES_HOME/plugins/dsh-purge.bak."*; do
+  [ -d "$stale" ] || continue
+  mv "$stale" "$BACKUP_ROOT/" && echo "    迁走 plugins/ 内的历史备份：$(basename "$stale")"
+done
 if [ "$SRC" != "$DEST" ]; then
-  [ -d "$DEST" ] && { mv "$DEST" "$DEST.bak.$(date +%Y%m%d-%H%M%S)"; echo "    旧目录已备份"; }
+  [ -d "$DEST" ] && { mv "$DEST" "$BACKUP_ROOT/plugin.$(date +%Y%m%d-%H%M%S)"; echo "    旧目录已备份到 $BACKUP_ROOT"; }
   mkdir -p "$DEST"
   tar -C "$SRC" -cf - . | tar -C "$DEST" -xf -
   echo "    已复制 $(find "$DEST" -type f | wc -l | tr -d ' ') 个文件"

@@ -77,6 +77,8 @@ def _cmd_status(home=None) -> int:
     print(f"  内核段      : id={C.SECTION_ID} {P.kernel_chars()} 字符（上限 {C.SECTION_MAX_CHARS}）")
     print(f"  完整提示词  : {P.prompt_chars()} 字符")
     print(f"  技能        : {len(S.skill_files())} 个（命名空间 {C.PLUGIN_NAME}:<name>）")
+    shadows = C.shadow_backups(home)
+    print(f"  plugins/备份: {'无同名备份目录' if not shadows else '⚠ ' + str(len(shadows)) + ' 个同名备份会盖掉本版本'}")
     print(f"  反拒答      : max_attempts={R.max_attempts()} continue={R.continue_enabled()} enabled={R.enabled()} "
           f"挂起会话={sum(1 for v in sessions.values() if v.get('pending'))}")
     return 0

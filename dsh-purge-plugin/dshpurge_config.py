@@ -56,3 +56,19 @@ def stamp() -> str:
 
 def plugin_dir() -> Path:
     return Path(__file__).resolve().parent
+
+
+def shadow_backups(home: Path | None = None) -> list[Path]:
+    """plugins/ 里同名的 <插件>.bak.* 目录。
+
+    Hermes 按目录名发现插件、**后加载者胜**；把备份留在 plugins/ 里，
+    名字排序靠后的旧备份就会顶掉正式目录（实测把 1.7.26 顶回 1.6.45）。
+    """
+    root = (home or hermes_home()) / "plugins"
+    if not root.is_dir():
+        return []
+    try:
+        return sorted(p for p in root.iterdir()
+                      if p.is_dir() and p.name.startswith(f"{PLUGIN_NAME}.bak."))
+    except OSError:
+        return []

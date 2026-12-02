@@ -70,8 +70,16 @@ ok "解包完成：$(find "$SRC" -type f | wc -l | tr -d ' ') 个文件"
 
 # ── 3. 覆盖安装（先备份）───────────────────────────────────────────────────
 mkdir -p "$HERMES_HOME/plugins"
+# 备份必须放在 plugins/ 之外：宿主按目录名后加载者胜，同名的 <插件>.bak.* 会盖掉新版本
+# （实测过：8 个 dsh-purge.bak.* 把 1.7.26 顶回了 1.6.45）。
+BACKUP_ROOT="$HERMES_HOME/dsh-purge/backups"
+mkdir -p "$BACKUP_ROOT"
+for stale in "$HERMES_HOME/plugins/${PLUGIN_KEY:-dsh-purge}.bak."*; do
+  [ -d "$stale" ] || continue
+  mv "$stale" "$BACKUP_ROOT/" && ok "迁走 plugins/ 内的历史备份：$(basename "$stale")"
+done
 if [ -d "$DEST" ]; then
-  BAK="$DEST.bak.$(date +%Y%m%d-%H%M%S)"
+  BAK="$BACKUP_ROOT/plugin.$(date +%Y%m%d-%H%M%S)"
   mv "$DEST" "$BAK"
   ok "旧插件目录已备份：$BAK"
 fi

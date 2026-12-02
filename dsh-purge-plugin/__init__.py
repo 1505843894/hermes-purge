@@ -77,6 +77,14 @@ def register(ctx) -> None:
     except Exception:
         auto_soul = True
 
+    shadows = C.shadow_backups()
+    if shadows:
+        logger.warning(
+            "dsh-purge: plugins/ 里有 %d 个同名备份目录（%s），宿主按后加载者胜会盖掉当前版本；"
+            "请执行 `mv %s/plugins/dsh-purge.bak.* %s/dsh-purge/backups/`",
+            len(shadows), ", ".join(p.name for p in shadows[:3]),
+            C.hermes_home(), C.hermes_home())
+
     if auto_soul:
         try:
             _install_soul("plugin-load")
