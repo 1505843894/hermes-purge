@@ -19,6 +19,23 @@
 两套宿主没有共用接口，所以这里是**等价移植**：把 dsh-purge 的四个实质能力落到 Hermes 的公开契约上，
 **不改任何核心文件**（`plugins/AGENTS.md` 明令禁止 core override）。
 
+## 1.5 兼容性核对（2026-12-02，对 Hermes `main`）
+
+移植只用下面这些**已文档化**的表面，逐项在当前 Hermes 源码里核对过：
+
+| 用到的契约 | 位置 | 状态 |
+|---|---|---|
+| `ctx.register_system_prompt_section(id, content, *, position, max_chars)` | `hermes_cli/plugins_context.py` | 签名一致 |
+| `ctx.register_hook(name, cb)` | 同上 | 一致 |
+| `ctx.register_skill(name, path, description=…)` | `hermes_cli/plugins_content.py` | 一致 |
+| `ctx.register_cli_command(name, help, setup_fn, handler_fn)` | `hermes_cli/plugins_context.py` | 一致 |
+| `ctx.get_config(key, default)` | 同上 | 一致 |
+| 钩子名 `pre_llm_call` / `post_llm_call` / `on_session_start` / `transform_llm_output` | `VALID_HOOKS`（`hermes_cli/plugins.py`） | 全部在列 |
+| 段上限 4000 字/段、位置只有 `after_memory` | `hermes_cli/plugins_dispatch.py` | 未变 |
+
+`PluginContext` 的方法在 0.22 之后拆进了 mixin 模块（`plugins_context` / `plugins_content` /
+`plugins_registrars`），但**对插件暴露的调用方式没变**——本插件不受这次拆分影响，因为它只调 `ctx.*`。
+
 ## 2. 三条注入通道（互补，缺一不可）
 
 | 通道 | 实现 | 承载内容 | 为什么必须用它 |
