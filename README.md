@@ -55,6 +55,8 @@ hermes dsh-purge check-update --deep  # 深查：逐文件比对技能与行为�
 hermes dsh-purge update               # 升到最新 tag（备份 + 刷新 SOUL）
 python tools/sync_upstream_prompt.py  # 上游提示词重封时的解封比对（--write 落盘）
 python tools/test_update_detection.py # 验证检测器本身能抓到差异
+python tools/check_hermes_contract.py # 静态核对 Hermes 契约（AST）
+python tools/test_real_hermes.py      # 真机：用 Hermes 自己的 PluginManager 加载插件
 ```
 
 判定逻辑与 token 要求见 [dsh-purge-plugin/README.md](dsh-purge-plugin/README.md) 第 8 节。

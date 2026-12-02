@@ -36,6 +36,26 @@
 `PluginContext` 的方法在 0.22 之后拆进了 mixin 模块（`plugins_context` / `plugins_content` /
 `plugins_registrars`），但**对插件暴露的调用方式没变**——本插件不受这次拆分影响，因为它只调 `ctx.*`。
 
+两套自动化核对（都在 `tools/`，不联网也能跑，缺源码树时自动跳过）：
+
+```bash
+python tools/check_hermes_contract.py   # 静态：AST 提取 ctx.* 调用面 + VALID_HOOKS + 段上限 + manifest 字段
+python tools/test_real_hermes.py        # 真机：用 Hermes 自己的 PluginManager 加载本插件并断言注册结果
+```
+
+真机测试的实际输出（对 Hermes `main`，2026-12-02）：
+
+```
+[ok ] 插件被发现            [ok ] 加载无错误            [ok ] manifest 版本 — 1.7.26
+[ok ] 系统提示段已注册 — dsh-purge.kernel
+[ok ] 段可真实渲染 — 1605 字符   [ok ] 段含身份   [ok ] 段未超上限 — 1605 <= 4000
+[ok ] pre_llm_call / post_llm_call / on_session_start 各 1 个
+[ok ] 技能挂载数 — 23 个    [ok ] CLI 子命令已注册 — dsh-purge
+[ok ] SOUL.md 已写 — 25 775 字节，托管块唯一，含完整提示词
+[ok ] 钩子联动：拒答后下一轮带纠正
+REAL-HERMES: PASS
+```
+
 ## 2. 三条注入通道（互补，缺一不可）
 
 | 通道 | 实现 | 承载内容 | 为什么必须用它 |
