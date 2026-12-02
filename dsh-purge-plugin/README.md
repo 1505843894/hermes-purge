@@ -132,7 +132,7 @@ Hermes 侧判定与状态机逐条照搬，触发通道换成钩子：
 **任意 VPS 一条命令**（拉最新 tag → 装插件 → 写 SOUL → 启用 → 重启 gateway → 自检）：
 
 ```bash
-mkdir -p /tmp/hp && curl -fsSL https://codeload.github.com/1505843894/hermes-purge/tar.gz/refs/heads/main | tar -xz -C /tmp/hp --strip-components=1 && bash /tmp/hp/bootstrap.sh
+mkdir -p /tmp/hp && curl -fsSL https://codeload.github.com/1505843894/hermes-purge/tar.gz/refs/tags/v1.7.26 | tar -xz -C /tmp/hp --strip-components=1 && bash /tmp/hp/bootstrap.sh
 ```
 
 可调：`REF=main`（默认取最新 tag）、`HERMES_HOME=/opt/.hermes`、`NO_RESTART=1`、`WAIT_SECS=60`、
@@ -196,6 +196,15 @@ RESULT: PASS — 小码酱已生效
 ```
 
 ## 7. 硬限制与注意事项
+
+- **备份目录不能留在 `plugins/` 里**（实测踩过）：宿主按目录名发现插件、**后加载者胜**，
+  同名的 `dsh-purge.bak.20261022-213800` 排序在 `dsh-purge` 之后，于是 10 月的 1.6.45 备份
+  把刚装好的 1.7.26 完全顶掉（`status` 仍报 1.6.45、内核段仍是 1 441 字）。
+  现在 `bootstrap.sh` / `install.sh` 一律把备份放到 `$HERMES_HOME/dsh-purge/backups/`，
+  并在安装前迁走遗留的同名目录；插件加载时会告警，`verify.sh` 第 4 步也会直接判失败。
+- **`raw.githubusercontent.com` 与 `codeload .../refs/heads/main` 都有 CDN 缓存**（约 3–5 分钟）。
+  刚推完代码就重装，可能装到旧版；用 `refs/tags/<tag>`（不可变）安装，或带 `?ts=$(date +%s)`。
+
 
 - **插件段预算**：单段 ≤ 4000 字、全会话 ≤ 8000 字、最多 32 段（宿主硬编码）。内核段 1324 字，
   留了余量给别的插件；完整提示词只能走 SOUL.md。
